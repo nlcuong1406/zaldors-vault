@@ -55,7 +55,7 @@ Không bao giờ đặt biến này khi dựng bản đưa lên mạng.
    - `credits`: danh sách `name` và `role`
 3. Phần thân file viết hai mục: `## Giới thiệu` và `## Hướng dẫn cài đặt`.
 4. Ảnh để trong `src/assets/games/<id>/` và trỏ tới bằng đường dẫn tương đối, ví dụ `cover: ../../assets/games/<id>/cover.jpg`.
-   Ảnh bìa hiện tại của LAD8, Stellar Blade, Persona 4 Golden, Persona 5 Royal, Final Fantasy VII, Final Fantasy X/X-2 HD và Chrono Cross (ảnh của bản Radical Dreamers Edition) lấy từ trang Steam của từng game (`cdn.akamai.steamstatic.com/steam/apps/<appid>/`) và thuộc bản quyền của nhà phát hành. Ảnh bìa Pokémon SoulGold là một ô chụp màn hình bản Việt hóa, cắt từ ảnh chơi thử. Nếu được yêu cầu gỡ: xóa file `cover.jpg` và dòng `cover:` tương ứng rồi push.
+   Ảnh bìa hiện tại của LAD8, Stellar Blade, Persona 4 Golden, Persona 5 Royal, Final Fantasy VII, Final Fantasy X/X-2 HD và Chrono Cross (ảnh của bản Radical Dreamers Edition) lấy từ trang Steam của từng game (`cdn.akamai.steamstatic.com/steam/apps/<appid>/`) và thuộc bản quyền của nhà phát hành. Ảnh bìa Pokémon SoulGold là ảnh màn hình tiêu đề của bản hack (lấy từ PokéHarbor, `pokeharbor.com/wp-content/uploads/2026/08/Pokemon-SoulGold.webp`), cắt khung 16:9. Ảnh bìa Zelda OoT 3D là artwork chính thức của Nintendo (lấy từ thư viện ảnh RPGFan, `...Ocarina-of-Time-3D-Artwork-043.jpg`), cắt khung 16:9. Nếu được yêu cầu gỡ: xóa file `cover.*` và dòng `cover:` tương ứng rồi push.
 5. Đừng bỏ bản dịch thô, glossary hay file game vào repo.
 
 ## Phát hành một bản vá
