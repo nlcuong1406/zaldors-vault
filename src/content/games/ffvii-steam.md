@@ -6,6 +6,7 @@ edition: "Steam Edition (AppID 3837340, Depot 3837341)"
 status: dang-dich
 progress: 0
 tagline: "Chưa có giới thiệu."
+cover: "../../assets/games/ffvii-steam/cover.jpg"
 credits:
   - name: "Zaldor (Vergilize)"
     role: "Dịch và kỹ thuật"

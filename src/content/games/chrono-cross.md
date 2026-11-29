@@ -6,6 +6,7 @@ edition: "USA (SLUS-01041 / SLUS-01080)"
 status: dang-dich
 progress: 0
 tagline: "Chưa có giới thiệu."
+cover: "../../assets/games/chrono-cross/cover.jpg"
 credits:
   - name: "Zaldor (Vergilize)"
     role: "Dịch và kỹ thuật"

@@ -6,6 +6,7 @@ edition: "ROM hack by rahtak (based on pokeemerald-expansion / Heart & Soul, hea
 status: dang-dich
 progress: 0
 tagline: "Chưa có giới thiệu."
+cover: "../../assets/games/pokemon-soulgold/cover.png"
 credits:
   - name: "Zaldor (Vergilize)"
     role: "Dịch và kỹ thuật"
