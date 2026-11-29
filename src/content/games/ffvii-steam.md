@@ -1,0 +1,20 @@
+---
+id: "ffvii-steam"
+title: "FINAL FANTASY VII"
+platform: "PC (Steam)"
+edition: "Steam Edition (AppID 3837340, Depot 3837341)"
+status: dang-dich
+progress: 0
+tagline: "Chưa có giới thiệu."
+credits:
+  - name: "Zaldor (Vergilize)"
+    role: "Dịch và kỹ thuật"
+---
+
+## Giới thiệu
+
+Chưa có nội dung.
+
+## Hướng dẫn cài đặt
+
+Chưa có nội dung.
