@@ -67,7 +67,8 @@ test("chỉ hiện phần trăm khi có số thật và chưa dịch xong", () =
   expect(visibleProgress({ status: "hoan-thanh", progress: 100 })).toBeNull();
 });
 
-test("đang dịch mà ghi 100% thì lỗi, chỉ cách sửa", () => {
+test("chưa dịch xong mà ghi 100% thì lỗi, chỉ cách sửa", () => {
+  expect(() => validateGame({ id: "cc", status: "tam-dung", progress: 100 }, [])).toThrow(/cc.*choi-thu/);
   expect(() => validateGame({ id: "cc", status: "dang-dich", progress: 100 }, [])).toThrow(/cc.*choi-thu/);
   expect(() => validateGame({ id: "cc", status: "choi-thu", progress: 100 }, [])).not.toThrow();
   expect(() => validateGame({ id: "cc", status: "dang-dich", progress: 99 }, [])).not.toThrow();

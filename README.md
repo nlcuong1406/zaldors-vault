@@ -51,7 +51,7 @@ Không bao giờ đặt biến này khi dựng bản đưa lên mạng.
 2. Sửa `src/content/games/<id>.md`. Phần đầu file (front matter) có các trường:
    - `id`, `title`, `platform`, `edition`
    - `status`: `dang-dich`, `choi-thu` (đã dịch xong, đang chơi thử), `hoan-thanh` (phải có bản phát hành) hoặc `tam-dung`
-   - `progress`: số nguyên từ 0 đến 100, bỏ trống nếu chưa đo được. Trang không hiện số khi trống, bằng 0, hoặc khi đã dịch xong. `dang-dich` với 100 làm build dừng
+   - `progress`: số nguyên từ 0 đến 100, bỏ trống nếu chưa đo được. Trang không hiện số khi trống, bằng 0, hoặc khi đã dịch xong. `dang-dich` hoặc `tam-dung` với 100 làm build dừng
    - `tagline`: một câu giới thiệu ngắn
    - `cover`: ảnh bìa (tùy chọn)
    - `screenshots`: danh sách ảnh trong game (tùy chọn)

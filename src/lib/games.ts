@@ -61,8 +61,8 @@ export function validateGame(g: { id: string; status: string; progress?: number 
   if (g.status === "hoan-thanh" && releases.length === 0) {
     throw new Error(`Game "${g.id}" ghi "hoan-thanh" nhưng chưa có bản phát hành nào.`);
   }
-  if (g.status === "dang-dich" && g.progress === 100) {
-    throw new Error(`Game "${g.id}" ghi "dang-dich" nhưng tiến độ 100: đổi status thành "choi-thu", hoặc "hoan-thanh" nếu đã có bản tải.`);
+  if (g.progress === 100 && g.status !== "choi-thu" && g.status !== "hoan-thanh") {
+    throw new Error(`Game "${g.id}" ghi "${g.status}" nhưng tiến độ 100: đổi status thành "choi-thu", hoặc "hoan-thanh" nếu đã có bản tải.`);
   }
 }
 

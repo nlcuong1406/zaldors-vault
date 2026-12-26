@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import config from "../../vault.config";
 import { cleanupFakeVh, makeFakeVh } from "../helpers/fake-vh";
 
 const project = process.cwd();
@@ -14,7 +15,7 @@ beforeAll(async () => {
   const pkg = { "G/PHAT-HANH.txt": "Ghi chú gói.", "G/manifest.json": JSON.stringify({ game: { build: "1" } }), "G/a.bin": "x" };
   vhRoot = await makeFakeVh({
     "game-a": { projectJson: { id: "game-a", title: "Game A", platform: "PC", edition: "Steam" }, zips: { "G-v1.1.zip": pkg } },
-    "onmyoji-steam": { projectJson: { id: "onmyoji-steam", title: "Onmyoji", platform: "PC", edition: "Steam" } },
+    ...Object.fromEntries(config.skipProjects.map((id) => [id, { projectJson: { id, title: id, platform: "PC", edition: "Steam" } }])),
   });
   repoRoot = mkdtempSync(join(tmpdir(), "vault-cli-"));
   mkdirSync(join(repoRoot, "src/data/releases"), { recursive: true });
@@ -71,5 +72,5 @@ test("sync bỏ qua các dự án khai trong vault.config.ts", () => {
   const r = cli("sync.ts");
   expect(r.code).toBe(0);
   expect(existsSync(join(repoRoot, "src/content/games/game-a.md"))).toBe(true);
-  expect(existsSync(join(repoRoot, "src/content/games/onmyoji-steam.md"))).toBe(false);
+  for (const id of config.skipProjects) expect(existsSync(join(repoRoot, `src/content/games/${id}.md`)), id).toBe(false);
 });
