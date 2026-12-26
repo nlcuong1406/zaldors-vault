@@ -11,7 +11,8 @@ const games = defineCollection({
       platform: z.string(),
       edition: z.string(),
       status: z.enum(["dang-dich", "choi-thu", "hoan-thanh", "tam-dung"]),
-      progress: z.number().int().min(0).max(100).optional(),
+      // Để trống sau dấu hai chấm thì YAML cho null: coi như không có.
+      progress: z.number().int().min(0).max(100).nullish().transform((v) => v ?? undefined),
       tagline: z.string(),
       cover: image().optional(),
       screenshots: z.array(image()).default([]),

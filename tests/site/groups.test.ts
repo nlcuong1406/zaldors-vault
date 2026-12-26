@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { STATUS_LABEL, assertNoLocalPath, groupGames, validateGame, visibleProgress } from "../../src/lib/games";
+import { STATUS_LABEL, checkGame, groupGames, validateGame, visibleProgress } from "../../src/lib/games";
 import type { Release } from "../../scripts/lib/types";
 
 const release: Release = {
@@ -35,7 +35,7 @@ test("chia nhóm theo thứ tự cố định, bản tải được luôn đứn
     game("Tải D", "choi-thu", undefined, release),
   ]);
   expect(shape(groups)).toEqual([
-    ["Tải được", ["Tải A", "Tải B", "Tải C", "Tải D"]],
+    ["Tải được", ["Tải C", "Tải D", "Tải A", "Tải B"]],
     ["Đã dịch xong, đang chơi thử", ["Thử"]],
     ["Đang dịch", ["Đang"]],
     ["Tạm dừng", ["Dừng"]],
@@ -74,9 +74,14 @@ test("đang dịch mà ghi 100% thì lỗi, chỉ cách sửa", () => {
 });
 
 test("nội dung có đường dẫn trên máy thì lỗi, nêu game, chỗ và đoạn chữ", () => {
-  expect(() => assertNoLocalPath("silver-palace", { edition: "Global, D:\\Games\\SP" })).toThrow(
-    /silver-palace.*edition.*D:\\Games\\SP/,
-  );
-  expect(() => assertNoLocalPath("x", { edition: "Steam", body: "C:\\Program Files (x86)\\Steam" })).not.toThrow();
-  expect(() => assertNoLocalPath("x", { body: undefined })).not.toThrow();
+  const data = { id: "sp", title: "SP", platform: "PC", edition: "Global", status: "dang-dich", tagline: "x", credits: [] };
+  const path = "D:\\Games\\SP";
+  expect(() => checkGame({ data, body: "Mở C:\\Program Files (x86)\\Steam" }, [release])).not.toThrow();
+  expect(() => checkGame({ data }, [])).not.toThrow();
+  expect(() => checkGame({ data: { ...data, edition: `Global, ${path}` } }, [])).toThrow(/sp.*edition.*D:\\Games\\SP/);
+  expect(() => checkGame({ data: { ...data, tagline: path } }, [])).toThrow(/tagline/);
+  expect(() => checkGame({ data: { ...data, credits: [{ name: "Z", role: path }] } }, [])).toThrow(/credits/);
+  expect(() => checkGame({ data, body: `Chép vào ${path}` }, [])).toThrow(/bài viết/);
+  expect(() => checkGame({ data }, [{ ...release, notes: path }])).toThrow(/bản phát hành/);
+  expect(() => checkGame({ data }, [{ ...release, changes: [path] }])).toThrow(/bản phát hành/);
 });

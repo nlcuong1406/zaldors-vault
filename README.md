@@ -17,10 +17,11 @@ npm install
 | Lệnh | Việc làm |
 |---|---|
 | `npm run dev` | Chạy trang ở máy để xem và sửa |
-| `npm run build` | Chạy kiểm thử, kiểm tra kiểu, rồi dựng trang vào `dist/`. Một bước hỏng thì dừng, không dựng |
+| `npm run build` | Chạy kiểm thử, kiểm tra kiểu, dựng trang vào `dist/`, rồi kiểm trang vừa dựng. Một bước hỏng thì dừng và báo lỗi |
 | `npm run preview` | Xem lại bản đã dựng |
 | `npm run check` | Kiểm tra kiểu của Astro và TypeScript |
 | `npm test` | Chạy bộ kiểm thử (không đọc VH thật, không dùng mạng) |
+| `npm run test:dist` | Kiểm trang đã dựng trong `dist/` (đủ game, danh sách thay đổi, ảnh chia sẻ, đường dẫn lộ) |
 | `npm run sync` | Đọc VH, tạo hoặc điền file game, liệt kê zip chưa phát hành |
 | `npm run release -- <id> <version> ...` | Phát hành một bản vá (xem bên dưới) |
 
@@ -76,7 +77,7 @@ Ví dụ phát hành LAD8 v0.9.1.
    Lệnh chọn file zip trong `release/` của dự án theo mã phiên bản: tên phải chứa `v0.9.1`, trước chữ `v` không được là chữ hay số, và sau số phiên bản không được còn chữ số hay `.<số>` (nên 0.9.1 không khớp v0.9.10). Phải có đúng một file khớp, không thì lệnh dừng. Sau đó lệnh chạy các quy tắc chặn, tính SHA-256, so với file `.zip.sha256` bên cạnh (nếu có), rồi in tên file, dung lượng, mã băm, số file và 20 file lớn nhất. Nếu file `.zip.sha256` ghi mã khác hoặc không đọc được thì lệnh dừng với mã 1, kể cả khi chỉ xem trước.
 
    Cờ tùy chọn:
-   - `--changes <file>`: danh sách thay đổi so với bản trước, mỗi dòng một mục. Bắt buộc khi game đã có bản cũ hơn. Trang hiện danh sách này trước, ghi chú đầy đủ thu gọn bên dưới.
+   - `--changes <file>`: danh sách thay đổi so với bản trước, mỗi dòng một mục. Bắt buộc khi game đã có bản cũ hơn. Trang hiện danh sách này trước, ghi chú đầy đủ thu gọn bên dưới. File chữ cho `--changes` và `--notes` là UTF-8, hoặc UTF-16 có BOM như PowerShell 5.1 tạo ra; bảng mã khác thì lệnh dừng.
    - `--notes <file>`: file ghi chú. Nếu không có thì lấy `PHAT-HANH.txt` trong gói; không có cả hai thì lệnh dừng.
    - `--game-build <chuỗi>`: bản game được hỗ trợ. Bắt buộc nếu gói không có `manifest.json`. Ngày và bản game lấy từ `manifest.json` khi có.
 3. Đọc kỹ bản xem trước. Nếu đúng, chạy lại đúng lệnh đó kèm `--confirm`:
@@ -165,6 +166,6 @@ Những việc này không cản việc dựng và chạy trang trên máy. Vi�
 3. Bật Discussions trên repo và cài ứng dụng Giscus, rồi điền `giscus` trong `vault.config.ts` để có bình luận.
 4. Nối repo với Cloudflare (Worker `zaldors-vault`, xem mục cài đặt Cloudflare); thêm tên miền riêng nếu muốn.
 5. Thay chữ giữ chỗ bằng ảnh chụp màn hình, số tiến độ, câu giới thiệu và hướng dẫn cài cho từng game; viết đoạn giới thiệu thật ở `/gioi-thieu/`.
-6. Xác nhận bản nào được phép công khai. Hiện chỉ LAD8 v0.9.0 và v0.9.1 qua được quy tắc chặn; Stellar Blade v0.1 đến v0.3 bị chặn. Chưa bản nào được đẩy lên khi chưa hỏi bạn.
+6. Xác nhận bản nào được phép công khai. Đã phát hành LAD8 v0.9.1, v0.9.2 và Stellar Blade v0.3; các gói Stellar Blade có chữ `internal` bị chặn. Không bản nào được đẩy lên khi chưa hỏi bạn.
 
 Nút donate nằm sẵn ở `/gioi-thieu/` nhưng ẩn. Điền `donate: { label, url }` trong `vault.config.ts` để hiện.

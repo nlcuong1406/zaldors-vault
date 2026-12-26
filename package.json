@@ -5,10 +5,11 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "vitest run && astro check && astro build",
+    "build": "vitest run && astro check && astro build && npm run test:dist",
     "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
+    "test:dist": "vitest run --config vitest.dist.config.ts",
     "sync": "tsx scripts/sync.ts",
     "release": "tsx scripts/release.ts"
   },

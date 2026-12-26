@@ -66,11 +66,35 @@ export function validateGame(g: { id: string; status: string; progress?: number 
   }
 }
 
-/** Repo và trang đều công khai: dừng build nếu một đoạn chữ lộ đường dẫn trên máy người viết. */
-export function assertNoLocalPath(id: string, texts: Record<string, string | undefined>): void {
+interface GameSource {
+  data: {
+    id: string;
+    title: string;
+    platform: string;
+    edition: string;
+    status: string;
+    progress?: number;
+    tagline: string;
+    credits: Array<{ name: string; role: string }>;
+  };
+  body?: string;
+}
+
+/** Dừng build khi trạng thái sai luật, hoặc khi nội dung lộ đường dẫn trên máy người viết (repo và trang đều công khai). */
+export function checkGame({ data: g, body }: GameSource, releases: Release[]): void {
+  validateGame(g, releases);
+  const texts = {
+    title: g.title,
+    platform: g.platform,
+    edition: g.edition,
+    tagline: g.tagline,
+    credits: g.credits.map((c) => `${c.name} ${c.role}`).join("\n"),
+    "bài viết": body ?? "",
+    "bản phát hành": releases.flatMap((r) => [r.gameBuild, r.notes, ...(r.changes ?? [])]).join("\n"),
+  };
   for (const [where, text] of Object.entries(texts)) {
-    const hit = findLocalPath(text ?? "");
-    if (hit) throw new Error(`Game "${id}", phần ${where}: có đường dẫn trên máy "${hit}". Xóa đi trước khi đưa lên.`);
+    const hit = findLocalPath(text);
+    if (hit) throw new Error(`Game "${g.id}", phần ${where}: có đường dẫn trên máy "${hit}". Xóa đi trước khi đưa lên.`);
   }
 }
 
@@ -92,11 +116,16 @@ interface Groupable {
   latest: Release | null;
 }
 
+/** Mức để xếp thứ tự: đã dịch xong thì đứng đầu, chưa đo được thì đứng cuối. */
+function rank(g: { status: string; progress?: number }): number {
+  return g.status === "hoan-thanh" || g.status === "choi-thu" ? 100 : (g.progress ?? 0);
+}
+
 /** Chia nhóm cho trang chủ. Có bản phát hành thì vào "Tải được", còn lại theo trạng thái; bỏ nhóm trống. */
 export function groupGames<T extends Groupable>(games: T[]) {
   const sorted = [...games].sort((a, b) => {
     const [x, y] = [a.entry.data, b.entry.data];
-    return (visibleProgress(y) ?? 0) - (visibleProgress(x) ?? 0) || x.title.localeCompare(y.title, "vi");
+    return rank(y) - rank(x) || x.title.localeCompare(y.title, "vi");
   });
   return GROUPS.map((group) => ({
     ...group,
@@ -122,17 +151,7 @@ export async function getGames(): Promise<
   const entries = await getCollection("games");
   return entries.map((entry) => {
     const releases = loadReleases(entry.data.id, { fixtures });
-    const g = entry.data;
-    validateGame(g, releases);
-    assertNoLocalPath(g.id, {
-      title: g.title,
-      platform: g.platform,
-      edition: g.edition,
-      tagline: g.tagline,
-      credits: g.credits.map((c) => `${c.name} ${c.role}`).join("\n"),
-      "bài viết": entry.body,
-      "bản phát hành": releases.map((r) => [r.gameBuild, r.notes, ...(r.changes ?? [])].join("\n")).join("\n"),
-    });
+    checkGame(entry, releases);
     return { entry, releases, latest: releases[0] ?? null };
   });
 }

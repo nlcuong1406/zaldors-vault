@@ -9,6 +9,7 @@ import { parseSha256File, sha256File } from "./lib/hash";
 import { findLocalPath } from "./lib/local-path";
 import { parseChanges, releaseBody, resolveReleaseInfo } from "./lib/release-info";
 import { readStore, upsertRelease } from "./lib/releases-store";
+import { decodeText } from "./lib/text";
 import type { Release } from "./lib/types";
 import { compareVersionsDesc } from "./lib/versions";
 import { findReleaseZip, loadProject } from "./lib/vh";
@@ -105,8 +106,8 @@ export async function runRelease(opts: {
       `Thiếu danh sách thay đổi: "${id}" đã có bản cũ hơn ${version}, hãy truyền --changes <file>, mỗi thay đổi một dòng.`,
     );
   }
-  const leak = findLocalPath([info.notes, ...(changes ?? [])].join("\n"));
-  if (leak) throw new Error(`Ghi chú hoặc danh sách thay đổi có đường dẫn trên máy: ${leak}. Sửa lại trước khi công khai.`);
+  const leak = findLocalPath([project.title, info.gameBuild, info.notes, ...(changes ?? [])].join("\n"));
+  if (leak) throw new Error(`Tên game, bản game, ghi chú hoặc danh sách thay đổi có đường dẫn trên máy: ${leak}. Sửa lại trước khi công khai.`);
 
   // 5. Tóm tắt.
   const sizeBytes = statSync(zipPath).size;
@@ -243,15 +244,16 @@ async function main(): Promise<void> {
   }
   const repoRoot = process.cwd();
   try {
-    const readText = (file: string | null) => (file === null ? null : readFileSync(file, "utf8"));
+    // PowerShell 5.1 ghi file bằng UTF-16: đọc như chữ trong gói, bảng mã lạ thì dừng.
+    const readText = (flag: string, file: string | null) => (file === null ? null : decodeText(readFileSync(file), `File ${flag}`));
     const r = await runRelease({
       vhRoot: resolveVhRoot(repoRoot),
       repoRoot,
       repo: config.repo,
       id: parsed.id,
       version: parsed.version,
-      notesFileText: readText(parsed.notes),
-      changesFileText: readText(parsed.changes),
+      notesFileText: readText("--notes", parsed.notes),
+      changesFileText: readText("--changes", parsed.changes),
       gameBuildFlag: parsed.gameBuild,
       confirm: parsed.confirm,
       today: localDate(),

@@ -47,6 +47,10 @@ beforeAll(async () => {
       projectJson: { id: "la", title: "La", platform: "PC", edition: "Steam", inputs: [] },
       zips: { "LA Viet Hoa v1.0.zip": { "LA/PHAT-HANH.txt": "ghi chú", "LA/manifest.json": JSON.stringify({ game: { build: "1" } }), "LA/a.bin": "x" } },
     },
+    lo: {
+      projectJson: { id: "lo", title: "Lộ D:\\Games\\Lo", platform: "PC", edition: "Steam", inputs: [] },
+      zips: { "LO-v1.0.zip": { "LO/PHAT-HANH.txt": "ghi chú", "LO/manifest.json": JSON.stringify({ game: { build: "1" } }), "LO/a.bin": "x" } },
+    },
     pk: {
       projectJson: { id: "pk", title: "Pk", platform: "PC", edition: "Steam", inputs: [] },
       zips: { "PK-v1.0.zip": { "PK/PHAT-HANH.txt": "ghi chú", "PK/manifest.json": JSON.stringify({ game: { build: "1" } }), "PK/VH_v1_P.pak": "x" } },
@@ -384,6 +388,8 @@ describe("danh sách thay đổi", () => {
   test("ghi chú hoặc danh sách có đường dẫn trên máy thì dừng trước khi tải lên", async () => {
     await expect(runRelease({ ...base, notesFileText: "Chép từ D:\\Games\\X" })).rejects.toThrow(/D:\\Games\\X/);
     await expect(runRelease({ ...base, changesFileText: "- Sửa D:\\VH\\a" })).rejects.toThrow(/D:\\VH\\a/);
+    await expect(runRelease({ ...base, gameBuildFlag: "D:\\Games\\L8 build 7" })).rejects.toThrow(/D:\\Games\\L8/);
+    await expect(runRelease({ ...base, id: "lo", version: "1.0" })).rejects.toThrow(/D:\\Games\\Lo/);
     expect(calls).toEqual([]);
   });
 });
