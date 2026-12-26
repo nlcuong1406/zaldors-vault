@@ -4,7 +4,7 @@ title: "Chrono Cross"
 platform: "PlayStation (PS1)"
 edition: "USA (SLUS-01041 / SLUS-01080)"
 status: dang-dich
-progress: 0
+progress: 100
 tagline: "Chưa có giới thiệu."
 cover: "../../assets/games/chrono-cross/cover.jpg"
 credits:
