@@ -4,7 +4,7 @@ title: "Pokémon SoulGold"
 platform: "Game Boy Advance (GBA)"
 edition: "Bản hack v1.2 của rahtak"
 status: choi-thu
-tagline: "Bản Việt hóa của người hâm mộ cho bản hack SoulGold v1.2: đã dịch xong, đang chơi thử."
+tagline: "Bản Việt hóa Pokémon SoulGold: đã dịch xong, đang chơi thử."
 cover: "../../assets/games/pokemon-soulgold/cover.png"
 credits:
   - name: "rahtak"
@@ -15,24 +15,17 @@ credits:
 
 ## Giới thiệu
 
-Pokémon SoulGold là bản hack GBA của rahtak, dựa trên Heart & Soul. Trang này nói về bản dịch tiếng Việt của nó. Cả hai đều do người hâm mộ làm, không liên quan tới Nintendo, Game Freak hay The Pokémon Company.
+Pokémon SoulGold là bản hack GBA của rahtak. Lời thoại, menu, chiêu thức và vật phẩm đã dịch xong, đang được chơi thử trước khi phát hành.
 
-Cả 16.862 mục chữ đã dịch và duyệt xong: lời thoại, menu, trận đấu, chiêu thức, đặc tính và vật phẩm. Bản dịch đang ở bước chơi thử nên chưa phát hành.
+Tên Pokémon, nhân vật và địa danh giữ nguyên. Chiêu nào đã quen tên từ phim hoạt hình lồng tiếng thì dùng tên đó, như "10 vạn vôn". Lời thoại mang giọng miền Nam nhẹ.
 
-### Cách dịch
+AI soạn, Vergilize duyệt.
 
-- Tên Pokémon, nhân vật và địa danh giữ nguyên. Chiêu thức, đặc tính và vật phẩm thì dịch, riêng các loại Poké Ball giữ tiếng Anh.
-- Chiêu nào đã quen tên từ phim hoạt hình lồng tiếng Việt thì dùng tên đó. Ví dụ Thunderbolt là "10 vạn vôn".
-- Lời thoại theo giọng miền Nam nhẹ.
-- AI soạn, Vergilize duyệt theo từng đợt.
+### Nên biết
 
-### Giới hạn đã biết
-
-- Chưa chơi thử hết game.
-- Vài hình nhỏ còn tiếng Anh, như ở Pokédex và túi đồ.
-- Khung lên cấp cắt mất dấu nặng của chữ "Tốc độ".
-- Mới thử trên giả lập mGBA.
+- Chưa chơi thử hết game, có thể còn lỗi chữ.
+- Vài hình nhỏ, như ở Pokédex, vẫn là tiếng Anh.
 
 ## Hướng dẫn cài đặt
 
-Chưa có bản vá để tải. Khi phát hành, gói chỉ là file vá, không kèm ROM. Bản dịch làm cho SoulGold v1.2; các bản khác không dùng được.
+Chưa có bản tải. Khi phát hành, bạn sẽ cần SoulGold v1.2; gói không kèm ROM.
