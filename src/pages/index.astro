@@ -1,23 +1,33 @@
 ---
 import Base from "../layouts/Base.astro";
 import GameCard from "../components/GameCard.astro";
-import { getGames } from "../lib/games";
+import GameRow from "../components/GameRow.astro";
+import { getGames, groupGames } from "../lib/games";
 
 const games = await getGames();
+const groups = groupGames(games);
+const downloadable = games.filter((g) => g.latest).length;
 ---
 
 <Base title="Zaldor's Vault" description="Kho bản vá ngôn ngữ tiếng Việt cho game.">
   <h1>Những bản Việt hóa được cất giữ cẩn thận</h1>
-  <p class="lead">{games.length} game · dịch bởi Zaldor (Vergilize) · miễn phí</p>
-  <ul class="grid">
-    {
-      games.map(({ entry, latest }) => (
-        <li>
-          <GameCard entry={entry} latest={latest} />
-        </li>
-      ))
-    }
-  </ul>
+  <p class="lead">
+    {games.length} game · {downloadable} bản tải được · dịch bởi Zaldor (Vergilize) · miễn phí
+  </p>
+  {
+    groups.map((group) => (
+      <section aria-labelledby={group.key}>
+        <h2 id={group.key}>
+          {group.title} <span class="count">{group.games.length}</span>
+        </h2>
+        <ul class={group.key === "tai-duoc" ? "cards" : "rows"}>
+          {group.games.map(({ entry, latest }) => (
+            <li>{latest ? <GameCard entry={entry} latest={latest} /> : <GameRow entry={entry} />}</li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
 </Base>
 
 <style>
@@ -29,25 +39,41 @@ const games = await getGames();
     margin: 0 0 2rem;
     color: var(--muted);
   }
-  .grid {
+  section + section {
+    margin-top: 2.5rem;
+  }
+  h2 {
+    margin: 0 0 1rem;
+    font-size: 1.5rem;
+  }
+  .count {
+    margin-left: 0.25rem;
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  ul {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cards {
     gap: 1.5rem;
   }
-  .grid > li {
-    min-width: 0;
+  .rows {
+    gap: 1rem;
   }
   @media (min-width: 640px) {
-    .grid {
+    .cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (min-width: 960px) {
-    .grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+  @media (min-width: 760px) {
+    .rows {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

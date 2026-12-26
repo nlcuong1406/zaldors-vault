@@ -7,7 +7,8 @@ import DownloadBlock from "../../components/DownloadBlock.astro";
 import Changelog from "../../components/Changelog.astro";
 import ReportBug from "../../components/ReportBug.astro";
 import Comments from "../../components/Comments.astro";
-import { getGames, STATUS_LABEL } from "../../lib/games";
+import { NO_TAGLINE } from "../../../scripts/lib/text";
+import { getGames, STATUS_LABEL, visibleProgress } from "../../lib/games";
 
 export async function getStaticPaths() {
   const games = await getGames();
@@ -16,10 +17,13 @@ export async function getStaticPaths() {
 
 const { entry, releases, latest } = Astro.props;
 const g = entry.data;
+const progress = visibleProgress(g);
+const status = [STATUS_LABEL[g.status], progress !== null && `${progress}%`].filter(Boolean).join(" · ");
+const description = g.tagline === NO_TAGLINE ? `Bản Việt hóa ${g.title}. ${status}.` : g.tagline;
 const { Content } = await render(entry);
 ---
 
-<Base title={g.title} description={g.tagline}>
+<Base title={g.title} description={description} image={g.cover}>
   <article>
     <header class="hero">
       <div class="cover">
@@ -34,8 +38,8 @@ const { Content } = await render(entry);
       <div class="info">
         <h1>{g.title}</h1>
         <p class="platform">{g.platform}</p>
-        <p class="status">{STATUS_LABEL[g.status]} · {g.progress}%</p>
-        <ProgressBar value={g.progress} label="Tiến độ dịch" />
+        <p class="status">{status}</p>
+        {progress !== null && <ProgressBar value={progress} label="Tiến độ dịch" />}
       </div>
     </header>
 

@@ -66,6 +66,14 @@ test("sha256 sai thì lỗi, nêu file và trường", () => {
   expect(() => loadReleases("bad", { root })).toThrow(/bad\.json.*sha256/);
 });
 
+test("changes nếu có phải là danh sách chữ không rỗng", () => {
+  for (const changes of [[], [""], "a", [1], null]) {
+    const root = rootWith(JSON.stringify([{ ...rel("1.0.0"), changes }]));
+    expect(() => loadReleases("bad", { root })).toThrow(/bad\.json.*changes/);
+  }
+  expect(loadReleases("bad", { root: rootWith(JSON.stringify([{ ...rel("1.0.0"), changes: ["a"] }])) })[0].changes).toEqual(["a"]);
+});
+
 test("không phải mảng thì lỗi; BOM được bỏ qua", () => {
   expect(() => loadReleases("bad", { root: rootWith("{}") })).toThrow(/bad\.json/);
   expect(loadReleases("bad", { root: rootWith("﻿" + JSON.stringify([rel("1.0.0")])) })).toHaveLength(1);

@@ -6,9 +6,11 @@ import { resolveVhRoot } from "./lib/env";
 import { assetUrl, createRelease, getExistingAssetSha, ghRunner, releaseTag, type Runner } from "./lib/github";
 import { checkPackage, hasNoDistributeNotice, type Block } from "./lib/guard";
 import { parseSha256File, sha256File } from "./lib/hash";
-import { resolveReleaseInfo } from "./lib/release-info";
+import { findLocalPath } from "./lib/local-path";
+import { parseChanges, releaseBody, resolveReleaseInfo } from "./lib/release-info";
 import { readStore, upsertRelease } from "./lib/releases-store";
 import type { Release } from "./lib/types";
+import { compareVersionsDesc } from "./lib/versions";
 import { findReleaseZip, loadProject } from "./lib/vh";
 import { listEntries, readRootTexts } from "./lib/zip";
 
@@ -36,6 +38,7 @@ export async function runRelease(opts: {
   id: string;
   version: string;
   notesFileText: string | null;
+  changesFileText: string | null;
   gameBuildFlag: string | null;
   confirm: boolean;
   today: string;
@@ -58,9 +61,12 @@ export async function runRelease(opts: {
   const entries = await listEntries(zipPath);
   const rootTexts = await readRootTexts(zipPath, entries);
   const blocks = checkPackage({ zipFileName: fileName, entries, inputHashes: project.inputHashes, rootTexts });
-  // Ghi chú từ --notes cũng phải qua kiểm tra (PHAT-HANH.txt trong gói đã được kiểm ở trên).
+  // Chữ từ --notes và --changes cũng phải qua kiểm tra (PHAT-HANH.txt trong gói đã được kiểm ở trên).
   if (opts.notesFileText !== null && hasNoDistributeNotice(opts.notesFileText)) {
     blocks.push({ rule: "no-distribute-notice", detail: "--notes" });
+  }
+  if (opts.changesFileText !== null && hasNoDistributeNotice(opts.changesFileText)) {
+    blocks.push({ rule: "no-distribute-notice", detail: "--changes" });
   }
   if (blocks.length > 0) {
     log(`Gói ${fileName} bị chặn, không phát hành:`);
@@ -89,6 +95,18 @@ export async function runRelease(opts: {
     rootTexts,
     today: opts.today,
   });
+  const stored = readStore(repoRoot, id); // kho hỏng thì dừng trước khi tải lên
+  // Chạy lại sau khi hỏng giữa chừng: bản đã ghi nếu cùng version và cùng mã băm.
+  const prior = stored.find((x) => x.version === version && x.sha256 === sha256);
+  const changes = opts.changesFileText === null ? prior?.changes : parseChanges(opts.changesFileText);
+  if (changes?.length === 0) throw new Error("File --changes không có mục nào: ghi mỗi thay đổi một dòng.");
+  if (!changes && stored.some((x) => compareVersionsDesc(version, x.version) < 0)) {
+    throw new Error(
+      `Thiếu danh sách thay đổi: "${id}" đã có bản cũ hơn ${version}, hãy truyền --changes <file>, mỗi thay đổi một dòng.`,
+    );
+  }
+  const leak = findLocalPath([info.notes, ...(changes ?? [])].join("\n"));
+  if (leak) throw new Error(`Ghi chú hoặc danh sách thay đổi có đường dẫn trên máy: ${leak}. Sửa lại trước khi công khai.`);
 
   // 5. Tóm tắt.
   const sizeBytes = statSync(zipPath).size;
@@ -103,6 +121,10 @@ export async function runRelease(opts: {
     .forEach((e) => log(`  ${e.path}  ${humanSize(e.sizeBytes)} (${e.sizeBytes} byte)`));
   log(`Ngày: ${info.date}`);
   log(`Bản game: ${info.gameBuild}`);
+  if (changes) {
+    log("Thay đổi:");
+    changes.forEach((c) => log(`  - ${c}`));
+  }
   log("Ghi chú:");
   info.notes.split("\n").forEach((l) => log(`  ${l}`));
   if (!opts.confirm) {
@@ -115,7 +137,6 @@ export async function runRelease(opts: {
   if (!FILE_NAME_RE.test(fileName)) {
     throw new Error(`Tên file "${fileName}" có ký tự GitHub sẽ đổi tên khi tải lên; chỉ dùng chữ, số, ".", "_", "-". Đổi tên bên VH.`);
   }
-  const stored = readStore(repoRoot, id); // kho hỏng thì dừng trước khi tải lên
 
   // 6. Kiểm tra tag trên GitHub.
   if (repo === null) {
@@ -126,7 +147,7 @@ export async function runRelease(opts: {
   let outcome: Outcome;
   if (existing === "no-release") {
     // 7. Tạo release và tải file lên.
-    await createRelease(run, { repo, tag, title: `${project.title} – Việt hóa v${version}`, notes: info.notes, zipPath });
+    await createRelease(run, { repo, tag, title: `${project.title} – Việt hóa v${version}`, notes: releaseBody(info.notes, changes), zipPath });
     const after = await getExistingAssetSha(run, repo, tag, fileName);
     if (after !== sha256) {
       throw new Error(`Sau khi tải lên, release ${tag} không khớp file cục bộ (GitHub trả ${String(after)}, cần ${sha256}). Chưa ghi vào kho.`);
@@ -144,8 +165,6 @@ export async function runRelease(opts: {
   }
 
   // 8. Ghi kho.
-  // Chạy lại sau khi hỏng giữa chừng: giữ ngày của bản đã ghi nếu cùng version và cùng mã băm.
-  const prior = stored.find((x) => x.version === version && x.sha256 === sha256);
   const release: Release = {
     version,
     date: outcome === "resumed" && prior ? prior.date : info.date,
@@ -155,6 +174,7 @@ export async function runRelease(opts: {
     url: assetUrl(repo, tag, fileName),
     gameBuild: info.gameBuild,
     notes: info.notes,
+    ...(changes ? { changes } : {}),
   };
   upsertRelease(repoRoot, id, release);
 
@@ -172,34 +192,29 @@ export interface ParsedArgs {
   id: string;
   version: string;
   notes: string | null;
+  changes: string | null;
   gameBuild: string | null;
   confirm: boolean;
 }
 
 export const USAGE =
-  "Cách dùng: npm run release -- <id> <version> [--notes <file>] [--game-build <chuỗi>] [--confirm]";
+  "Cách dùng: npm run release -- <id> <version> [--changes <file>] [--notes <file>] [--game-build <chuỗi>] [--confirm]";
 
 export function parseArgs(argv: string[]): ParsedArgs | { error: string } {
   const positional: string[] = [];
-  let notes: string | null = null;
-  let gameBuild: string | null = null;
+  const values: Record<string, string | null> = { "--notes": null, "--changes": null, "--game-build": null };
   let confirm = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--confirm") {
       if (confirm) return { error: "Cờ --confirm bị lặp." };
       confirm = true;
-    } else if (a === "--notes" || a === "--game-build") {
+    } else if (Object.hasOwn(values, a)) {
       const v = argv[i + 1];
       if (v === undefined || v.startsWith("--")) return { error: `Cờ ${a} cần một giá trị.` };
       i++;
-      if (a === "--notes") {
-        if (notes !== null) return { error: "Cờ --notes bị lặp." };
-        notes = v;
-      } else {
-        if (gameBuild !== null) return { error: "Cờ --game-build bị lặp." };
-        gameBuild = v;
-      }
+      if (values[a] !== null) return { error: `Cờ ${a} bị lặp.` };
+      values[a] = v;
     } else if (a.startsWith("--")) {
       return { error: `Tham số lạ: ${a}` };
     } else {
@@ -210,7 +225,7 @@ export function parseArgs(argv: string[]): ParsedArgs | { error: string } {
   const [id, version] = positional;
   if (!ID_RE.test(id)) return { error: `Mã dự án "${id}" không hợp lệ: chỉ nhận chữ thường, số và dấu gạch ngang.` };
   if (!VERSION_RE.test(version)) return { error: `Phiên bản "${version}" không hợp lệ: chỉ nhận số và dấu chấm, ví dụ 0.9.1.` };
-  return { id, version, notes, gameBuild, confirm };
+  return { id, version, notes: values["--notes"], changes: values["--changes"], gameBuild: values["--game-build"], confirm };
 }
 
 function localDate(d = new Date()): string {
@@ -228,14 +243,15 @@ async function main(): Promise<void> {
   }
   const repoRoot = process.cwd();
   try {
-    const notesFileText = parsed.notes === null ? null : readFileSync(parsed.notes, "utf8");
+    const readText = (file: string | null) => (file === null ? null : readFileSync(file, "utf8"));
     const r = await runRelease({
       vhRoot: resolveVhRoot(repoRoot),
       repoRoot,
       repo: config.repo,
       id: parsed.id,
       version: parsed.version,
-      notesFileText,
+      notesFileText: readText(parsed.notes),
+      changesFileText: readText(parsed.changes),
       gameBuildFlag: parsed.gameBuild,
       confirm: parsed.confirm,
       today: localDate(),

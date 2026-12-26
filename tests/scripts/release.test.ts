@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
@@ -101,6 +101,7 @@ beforeEach(() => {
     id: "lad8",
     version: "0.9.1",
     notesFileText: null,
+    changesFileText: null,
     gameBuildFlag: null,
     confirm: true,
     today: "2026-12-01",
@@ -309,11 +310,89 @@ test("phiên bản sai định dạng bị từ chối trước khi làm gì", a
   expect(calls).toEqual([]);
 });
 
+describe("danh sách thay đổi", () => {
+  const stored = (version: string, extra: object = {}) => ({
+    version, date: "2026-01-02", fileName: `x-${version}.zip`, sizeBytes: 1, sha256: wrongSha, url: "https://x/y", gameBuild: "1", notes: "cũ", ...extra,
+  });
+  /** gh giả: chưa có release cho tới khi tạo; ghi lại nội dung ghi chú gửi lên. */
+  function fakeGitHub(): { body: string } {
+    const seen = { body: "" };
+    let created = false;
+    handler = (args) => {
+      if (args[1] === "create") {
+        created = true;
+        seen.body = readFileSync(args[args.indexOf("--notes-file") + 1], "utf8");
+        return ok();
+      }
+      return created ? viewWith(lad8Sha) : notFound();
+    };
+    return seen;
+  }
+
+  test("bản thứ hai thiếu danh sách thay đổi thì bị từ chối, kể cả khi xem trước", async () => {
+    upsertRelease(repoRoot, "lad8", stored("0.9.0"));
+    for (const confirm of [false, true]) {
+      await expect(runRelease({ ...base, confirm })).rejects.toThrow(/--changes/);
+    }
+    expect(calls).toEqual([]);
+    expect(readStore(repoRoot, "lad8")).toHaveLength(1);
+  });
+
+  test("bản đầu tiên không cần danh sách thay đổi và không ghi trường changes", async () => {
+    const seen = fakeGitHub();
+    const r = await runRelease(base);
+    expect(r.release).not.toHaveProperty("changes");
+    expect(seen.body).toBe("Bản Việt hóa đầu tiên.");
+  });
+
+  test("chạy lại bản cũ khi kho chỉ có bản mới hơn thì không đòi danh sách", async () => {
+    upsertRelease(repoRoot, "lad8", stored("0.10.0"));
+    expect((await runRelease({ ...base, confirm: false })).outcome).toBe("preview");
+  });
+
+  test("có danh sách: ghi vào kho và đứng trước ghi chú trên GitHub", async () => {
+    upsertRelease(repoRoot, "lad8", stored("0.9.0"));
+    const seen = fakeGitHub();
+    const r = await runRelease({ ...base, changesFileText: "\uFEFF- Thêm logo\r\n\r\n* Sửa lỗi dấu\r\nChữ trơn - giữ gạch\r\n" });
+    const items = ["Thêm logo", "Sửa lỗi dấu", "Chữ trơn - giữ gạch"];
+    expect(r.release!.changes).toEqual(items);
+    expect(readStore(repoRoot, "lad8").find((x) => x.version === "0.9.1")!.changes).toEqual(items);
+    expect(seen.body).toBe("Thay đổi:\n\n- Thêm logo\n- Sửa lỗi dấu\n- Chữ trơn - giữ gạch\n\nBản Việt hóa đầu tiên.");
+    expect(logs.join("\n")).toContain("- Thêm logo");
+  });
+
+  test("file danh sách rỗng thì lỗi", async () => {
+    await expect(runRelease({ ...base, changesFileText: " \n-\n" })).rejects.toThrow(/--changes/);
+    expect(calls).toEqual([]);
+  });
+
+  test("chạy lại không kèm danh sách thì giữ danh sách đã ghi của đúng file đó", async () => {
+    upsertRelease(repoRoot, "lad8", stored("0.9.0"));
+    upsertRelease(repoRoot, "lad8", stored("0.9.1", { sha256: lad8Sha, changes: ["Đã ghi"] }));
+    handler = () => viewWith(lad8Sha);
+    const r = await runRelease(base);
+    expect(r.outcome).toBe("resumed");
+    expect(r.release!.changes).toEqual(["Đã ghi"]);
+  });
+
+  test("danh sách có chữ cấm phân phối thì bị chặn", async () => {
+    const r = await runRelease({ ...base, changesFileText: "- Bản nội bộ" });
+    expect(r.blocks).toEqual([{ rule: "no-distribute-notice", detail: "--changes" }]);
+    expect(calls).toEqual([]);
+  });
+
+  test("ghi chú hoặc danh sách có đường dẫn trên máy thì dừng trước khi tải lên", async () => {
+    await expect(runRelease({ ...base, notesFileText: "Chép từ D:\\Games\\X" })).rejects.toThrow(/D:\\Games\\X/);
+    await expect(runRelease({ ...base, changesFileText: "- Sửa D:\\VH\\a" })).rejects.toThrow(/D:\\VH\\a/);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("parseArgs", () => {
   test("hợp lệ", () => {
-    expect(parseArgs(["lad8", "0.9.1"])).toEqual({ id: "lad8", version: "0.9.1", notes: null, gameBuild: null, confirm: false });
-    expect(parseArgs(["lad8", "0.9.1", "--notes", "n.txt", "--game-build", "42", "--confirm"])).toEqual({
-      id: "lad8", version: "0.9.1", notes: "n.txt", gameBuild: "42", confirm: true,
+    expect(parseArgs(["lad8", "0.9.1"])).toEqual({ id: "lad8", version: "0.9.1", notes: null, changes: null, gameBuild: null, confirm: false });
+    expect(parseArgs(["lad8", "0.9.1", "--notes", "n.txt", "--changes", "c.txt", "--game-build", "42", "--confirm"])).toEqual({
+      id: "lad8", version: "0.9.1", notes: "n.txt", changes: "c.txt", gameBuild: "42", confirm: true,
     });
   });
   test.each([
@@ -330,6 +409,8 @@ describe("parseArgs", () => {
     [["Lad8", "0.9.1"]],
     [["lad8", "0.9.x"]],
     [["lad8", "0.9.1", "--notes", "a", "--notes", "b"]],
+    [["lad8", "0.9.1", "--changes"]],
+    [["lad8", "0.9.1", "--changes", "a", "--changes", "b"]],
   ])("từ chối %j", (argv) => {
     expect(parseArgs(argv as string[])).toHaveProperty("error");
   });

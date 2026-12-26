@@ -2,34 +2,35 @@
 import { Image } from "astro:assets";
 import type { CollectionEntry } from "astro:content";
 import type { Release } from "../../scripts/lib/types";
-import { STATUS_LABEL } from "../lib/games";
+import { STATUS_LABEL, visibleProgress } from "../lib/games";
 import ProgressBar from "./ProgressBar.astro";
 
 interface Props {
   entry: CollectionEntry<"games">;
-  latest: Release | null;
+  latest: Release;
 }
 
 const { entry, latest } = Astro.props;
 const g = entry.data;
+const progress = visibleProgress(g);
 ---
 
-<a class:list={["card", { downloadable: latest }]} href={`/game/${g.id}/`}>
+<a class="card" href={`/game/${g.id}/`}>
   <div class="frame">
     {
       g.cover ? (
-        <Image src={g.cover} alt="" widths={[360, 720]} sizes="(min-width: 960px) 20rem, (min-width: 640px) 45vw, 100vw" />
+        <Image src={g.cover} alt="" widths={[480, 960]} sizes="(min-width: 1072px) 31rem, (min-width: 640px) 45vw, 100vw" />
       ) : (
         <span class="placeholder" aria-hidden="true">{g.title}</span>
       )
     }
   </div>
   <div class="body">
-    <h2>{g.title}</h2>
+    <h3>{g.title}</h3>
     <p class="platform">{g.platform}</p>
-    <p class="status">{STATUS_LABEL[g.status]} · {g.progress}%</p>
-    <ProgressBar value={g.progress} label="Tiến độ dịch" />
-    {latest && <p class="download">Tải bản v{latest.version}</p>}
+    <p class="status">{[STATUS_LABEL[g.status], progress !== null && `${progress}%`].filter(Boolean).join(" · ")}</p>
+    {progress !== null && <ProgressBar value={progress} label="Tiến độ dịch" />}
+    <p class="download">Tải bản v{latest.version}</p>
   </div>
 </a>
 
@@ -39,22 +40,15 @@ const g = entry.data;
     flex-direction: column;
     height: 100%;
     background: var(--bg-block);
-    border: 1px solid var(--border);
+    border: 1px solid var(--accent);
     border-radius: 0.5rem;
     overflow: hidden;
     color: var(--text);
     text-decoration: none;
-    transition: transform 0.15s ease, border-color 0.15s ease;
-  }
-  .card.downloadable {
-    border-color: var(--accent);
+    transition: transform 0.15s ease;
   }
   .card:hover {
     transform: translateY(-2px);
-    border-color: var(--muted);
-  }
-  .card.downloadable:hover {
-    border-color: var(--accent);
   }
   .card:focus-visible {
     outline: 2px solid var(--accent);
@@ -100,7 +94,7 @@ const g = entry.data;
     padding: 1rem;
     flex: 1;
   }
-  h2 {
+  h3 {
     margin: 0;
     font-size: 1.375rem;
     overflow-wrap: anywhere;

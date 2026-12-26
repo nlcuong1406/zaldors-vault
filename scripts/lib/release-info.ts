@@ -1,5 +1,19 @@
 import { stripBom } from "./text";
 
+/** Đọc file danh sách thay đổi: mỗi dòng một mục, bỏ dấu đầu dòng (-, *, •) và dòng trống. */
+export function parseChanges(text: string): string[] {
+  return stripBom(text)
+    .split(/\r\n?|\n/)
+    .map((l) => l.trim().replace(/^[-*•](\s+|$)/, "").trim())
+    .filter((l) => l !== "");
+}
+
+/** Nội dung đăng trên GitHub Release: điểm mới trước, ghi chú đầy đủ sau. */
+export function releaseBody(notes: string, changes: string[] | undefined): string {
+  if (!changes) return notes;
+  return `Thay đổi:\n\n${changes.map((c) => `- ${c}`).join("\n")}\n\n${notes}`;
+}
+
 export function resolveReleaseInfo(input: {
   notesFileText: string | null;
   gameBuildFlag: string | null;

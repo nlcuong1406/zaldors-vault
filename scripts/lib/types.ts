@@ -7,6 +7,8 @@ export interface Release {
   url: string;
   gameBuild: string;
   notes: string;
+  /** Điểm mới so với bản trước, mỗi mục một dòng. Bản đầu tiên của game không có. */
+  changes?: string[];
 }
 
 export interface VhProject {

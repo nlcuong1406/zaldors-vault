@@ -1,8 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import config from "../vault.config";
 import { resolveVhRoot } from "./lib/env";
+import { findLocalPath } from "./lib/local-path";
 import { readStore } from "./lib/releases-store";
+import { NO_TAGLINE } from "./lib/text";
 import { listProjectIds, listReleaseZips, loadProject } from "./lib/vh";
 
 export interface SyncResult {
@@ -10,6 +13,10 @@ export interface SyncResult {
   filled: Array<{ id: string; fields: string[] }>;
   unpublished: Array<{ id: string; zip: string }>;
   orphans: string[];
+  /** Dự án có bên VH nhưng nằm trong danh sách bỏ qua. */
+  skipped: string[];
+  /** Trường để trống vì giá trị bên VH có đường dẫn trên máy; người dùng tự điền. */
+  needsManual: Array<{ id: string; field: string; value: string }>;
   errors: Array<{ id: string; message: string }>;
 }
 
@@ -26,8 +33,7 @@ function newMarkdown(p: { id: string; title: string; platform: string; edition: 
     `platform: ${q(p.platform)}`,
     `edition: ${q(p.edition)}`,
     "status: dang-dich",
-    "progress: 0",
-    `tagline: ${q("Chưa có giới thiệu.")}`,
+    `tagline: ${q(NO_TAGLINE)}`,
     "credits:",
     `  - name: ${q("Zaldor (Vergilize)")}`,
     `    role: ${q("Dịch và kỹ thuật")}`,
@@ -49,6 +55,17 @@ function isEmptyValue(raw: string): boolean {
   return v === "" || v === '""' || v === "''" || v === "~" || v === "null";
 }
 
+/** Dòng `<trường>:` trong khối đầu file: vị trí (-1 nếu không có) và giá trị thô. */
+function findField(lines: string[], field: string): { index: number; raw: string } {
+  const end = lines.indexOf("---", 1);
+  const re = new RegExp(`^${field}:(.*)$`);
+  for (let i = 1; i < end; i++) {
+    const m = re.exec(lines[i]);
+    if (m) return { index: i, raw: m[1] };
+  }
+  return { index: -1, raw: "" };
+}
+
 /** Điền các trường trống bằng cách sửa đúng dòng trong khối đầu file. Trả về nội dung mới và các trường đã điền. */
 function fillFrontMatter(text: string, values: Record<string, string>): { text: string; fields: string[] } {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
@@ -60,16 +77,10 @@ function fillFrontMatter(text: string, values: Record<string, string>): { text: 
   for (const f of FILL_FIELDS) {
     if (!values[f]) continue; // VH cũng trống: không có gì để điền
     const end = lines.indexOf("---", 1);
-    const re = new RegExp(`^${f}:(.*)$`);
-    let idx = -1;
-    let m: RegExpExecArray | null = null;
-    for (let i = 1; i < end && !m; i++) {
-      m = re.exec(lines[i]);
-      if (m) idx = i;
-    }
-    if (idx >= 0) {
-      if (!isEmptyValue(m![1])) continue;
-      lines[idx] = `${f}: ${q(values[f])}`;
+    const { index, raw } = findField(lines, f);
+    if (index >= 0) {
+      if (!isEmptyValue(raw)) continue;
+      lines[index] = `${f}: ${q(values[f])}`;
     } else {
       if (insertAt < 0) {
         insertAt = 1;
@@ -82,11 +93,11 @@ function fillFrontMatter(text: string, values: Record<string, string>): { text: 
   return { text: lines.join(eol), fields };
 }
 
-export function runSync(opts: { vhRoot: string; repoRoot: string }): SyncResult {
+export function runSync(opts: { vhRoot: string; repoRoot: string; skip?: string[] }): SyncResult {
   const { vhRoot, repoRoot } = opts;
   const gamesDir = join(repoRoot, "src", "content", "games");
   const storeDir = join(repoRoot, "src", "data", "releases");
-  const result: SyncResult = { created: [], filled: [], unpublished: [], orphans: [], errors: [] };
+  const result: SyncResult = { created: [], filled: [], unpublished: [], orphans: [], skipped: [], needsManual: [], errors: [] };
   if (!existsSync(join(vhRoot, "projects"))) {
     throw new Error(`Không tìm thấy thư mục projects trong VH_ROOT=${vhRoot}`);
   }
@@ -94,23 +105,30 @@ export function runSync(opts: { vhRoot: string; repoRoot: string }): SyncResult 
 
   const ids = listProjectIds(vhRoot);
   for (const id of ids) {
+    if (opts.skip?.includes(id)) {
+      result.skipped.push(id);
+      continue;
+    }
     try {
       const project = loadProject(vhRoot, id);
+      const values = { title: project.title, platform: project.platform, edition: project.edition };
+      const unsafe = FILL_FIELDS.filter((f) => findLocalPath(values[f]) !== null);
+      for (const f of unsafe) values[f] = "";
       const md = join(gamesDir, `${id}.md`);
       if (!existsSync(md)) {
-        writeFileSync(md, newMarkdown({ id, title: project.title, platform: project.platform, edition: project.edition }), "utf8");
+        writeFileSync(md, newMarkdown({ id, ...values }), "utf8");
         result.created.push(id);
       } else {
         const before = readFileSync(md, "utf8");
-        const { text, fields } = fillFrontMatter(before, {
-          title: project.title,
-          platform: project.platform,
-          edition: project.edition,
-        });
+        const { text, fields } = fillFrontMatter(before, values);
         if (fields.length > 0) {
           writeFileSync(md, text, "utf8");
           result.filled.push({ id, fields });
         }
+      }
+      const lines = readFileSync(md, "utf8").split(/\r?\n/);
+      for (const f of unsafe) {
+        if (isEmptyValue(findField(lines, f).raw)) result.needsManual.push({ id, field: f, value: project[f] });
       }
       const store = join(storeDir, `${id}.json`);
       if (!existsSync(store)) {
@@ -140,7 +158,7 @@ function main(): void {
   const vhRoot = resolveVhRoot(repoRoot);
   let r: SyncResult;
   try {
-    r = runSync({ vhRoot, repoRoot });
+    r = runSync({ vhRoot, repoRoot, skip: config.skipProjects });
   } catch (e) {
     console.error(`Lỗi: ${e instanceof Error ? e.message : String(e)}`);
     process.exitCode = 1;
@@ -153,6 +171,14 @@ function main(): void {
   r.filled.forEach((f) => console.log(`  ${f.id}: ${f.fields.join(", ")}`));
   console.log(`\nZip chưa phát hành (${r.unpublished.length}):`);
   r.unpublished.forEach((u) => console.log(`  ${u.id}: ${u.zip}`));
+  if (r.needsManual.length > 0) {
+    console.log(`\nCần điền tay, giá trị bên VH có đường dẫn trên máy (${r.needsManual.length}):`);
+    r.needsManual.forEach((m) => console.log(`  ${m.id}: ${m.field} (VH ghi "${m.value}")`));
+  }
+  if (r.skipped.length > 0) {
+    console.log(`\nBỏ qua theo vault.config.ts (${r.skipped.length}):`);
+    r.skipped.forEach((id) => console.log(`  ${id}`));
+  }
   console.log(`\nGame không còn dự án bên VH (${r.orphans.length}):`);
   r.orphans.forEach((id) => console.log(`  ${id}`));
   if (r.errors.length > 0) {

@@ -1,0 +1,125 @@
+---
+import { Image } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
+import { visibleProgress } from "../lib/games";
+import ProgressBar from "./ProgressBar.astro";
+
+interface Props {
+  entry: CollectionEntry<"games">;
+}
+
+const g = Astro.props.entry.data;
+const progress = visibleProgress(g);
+---
+
+<a class="row" href={`/game/${g.id}/`}>
+  <div class="thumb">
+    {
+      g.cover ? (
+        <Image src={g.cover} alt="" widths={[160, 320]} sizes="9rem" />
+      ) : (
+        <span class="placeholder" aria-hidden="true">{g.title}</span>
+      )
+    }
+  </div>
+  <div class="body">
+    <h3>{g.title}</h3>
+    <p class="platform">{g.platform}</p>
+    {
+      progress !== null && (
+        <div class="progress">
+          <div class="track">
+            <ProgressBar value={progress} label="Tiến độ dịch" />
+          </div>
+          <span>{progress}%</span>
+        </div>
+      )
+    }
+  </div>
+</a>
+
+<style>
+  .row {
+    display: flex;
+    height: 100%;
+    background: var(--bg-block);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color 0.15s ease;
+  }
+  .row:hover {
+    border-color: var(--muted);
+  }
+  .row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .row {
+      transition: none;
+    }
+  }
+  .thumb {
+    position: relative;
+    flex: 0 0 9rem;
+    min-height: 5.0625rem;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .thumb :global(img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  @media (max-width: 420px) {
+    .thumb {
+      flex-basis: 7rem;
+    }
+  }
+  .placeholder {
+    padding: 0.5rem;
+    text-align: center;
+    font-family: var(--font-heading);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--accent);
+    overflow-wrap: anywhere;
+  }
+  .body {
+    flex: 1;
+    min-width: 0;
+    padding: 0.625rem 0.875rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+  }
+  h3 {
+    margin: 0;
+    font-size: 1.125rem;
+    overflow-wrap: anywhere;
+  }
+  .platform {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.8125rem;
+  }
+  .track {
+    flex: 1;
+  }
+</style>

@@ -26,7 +26,7 @@ const { latest, edition } = Astro.props;
           Tải bản v{latest.version}
         </a>
         <p class="support">
-          Hỗ trợ: {edition}, bản game {latest.gameBuild}
+          Hỗ trợ: {[edition, `bản game ${latest.gameBuild}`].filter(Boolean).join(", ")}
         </p>
       </>
     ) : (

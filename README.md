@@ -17,7 +17,7 @@ npm install
 | Lệnh | Việc làm |
 |---|---|
 | `npm run dev` | Chạy trang ở máy để xem và sửa |
-| `npm run build` | Dựng trang vào `dist/` |
+| `npm run build` | Chạy kiểm thử, kiểm tra kiểu, rồi dựng trang vào `dist/`. Một bước hỏng thì dừng, không dựng |
 | `npm run preview` | Xem lại bản đã dựng |
 | `npm run check` | Kiểm tra kiểu của Astro và TypeScript |
 | `npm test` | Chạy bộ kiểm thử (không đọc VH thật, không dùng mạng) |
@@ -45,17 +45,21 @@ Không bao giờ đặt biến này khi dựng bản đưa lên mạng.
 ## Thêm game và sửa nội dung
 
 1. Tạo dự án mới bên VH, rồi chạy `npm run sync`. Lệnh này tạo `src/content/games/<id>.md` nếu chưa có, và chỉ điền các trường còn trống (`title`, `platform`, `edition`). Nó không ghi đè gì bạn đã viết, cũng không đẩy gì ra ngoài. Nó cũng tạo `src/data/releases/<id>.json` (là `[]`) và báo các zip chưa phát hành.
+   - Dự án không muốn đưa lên trang: thêm mã vào `skipProjects` trong `vault.config.ts`, `sync` sẽ bỏ qua.
+   - Giá trị bên VH có đường dẫn trên máy (`D:\...`): `sync` để trống trường đó và in ra để bạn tự điền. Repo công khai nên `npm run build` cũng dừng nếu nội dung hay ghi chú phát hành còn đường dẫn kiểu này. `C:\Program Files...` được phép; thư mục người dùng thì viết `%USERPROFILE%`.
 2. Sửa `src/content/games/<id>.md`. Phần đầu file (front matter) có các trường:
    - `id`, `title`, `platform`, `edition`
-   - `status`: `dang-dich`, `hoan-thanh` hoặc `tam-dung`
-   - `progress`: số nguyên từ 0 đến 100
+   - `status`: `dang-dich`, `choi-thu` (đã dịch xong, đang chơi thử), `hoan-thanh` (phải có bản phát hành) hoặc `tam-dung`
+   - `progress`: số nguyên từ 0 đến 100, bỏ trống nếu chưa đo được. Trang không hiện số khi trống, bằng 0, hoặc khi đã dịch xong. `dang-dich` với 100 làm build dừng
    - `tagline`: một câu giới thiệu ngắn
    - `cover`: ảnh bìa (tùy chọn)
    - `screenshots`: danh sách ảnh trong game (tùy chọn)
    - `credits`: danh sách `name` và `role`
+   Trang chủ tự chia nhóm: game có bản phát hành vào "Tải được", còn lại theo `status`.
 3. Phần thân file viết hai mục: `## Giới thiệu` và `## Hướng dẫn cài đặt`.
 4. Ảnh để trong `src/assets/games/<id>/` và trỏ tới bằng đường dẫn tương đối, ví dụ `cover: ../../assets/games/<id>/cover.jpg`.
    Ảnh bìa hiện tại của LAD8, Stellar Blade, Persona 4 Golden, Persona 5 Royal, Final Fantasy VII, Final Fantasy X/X-2 HD, Metaphor: ReFantazio, Persona 5: The Phantom X (ảnh `library_hero.jpg`, cắt khung 16:9) và Chrono Cross (ảnh của bản Radical Dreamers Edition) lấy từ trang Steam của từng game (`cdn.akamai.steamstatic.com/steam/apps/<appid>/`) và thuộc bản quyền của nhà phát hành. Ảnh bìa Pokémon SoulGold là ảnh màn hình tiêu đề của bản hack (lấy từ PokéHarbor, `pokeharbor.com/wp-content/uploads/2026/08/Pokemon-SoulGold.webp`), cắt khung 16:9. Ảnh bìa Zelda OoT 3D là artwork chính thức của Nintendo (lấy từ thư viện ảnh RPGFan, `...Ocarina-of-Time-3D-Artwork-043.jpg`), cắt khung 16:9. Nếu được yêu cầu gỡ: xóa file `cover.*` và dòng `cover:` tương ứng rồi push.
+   Ảnh chung khi chia sẻ link là `src/assets/chia-se.png` (1200x630, tự vẽ bằng chữ); game không có `cover` cũng dùng ảnh này.
 5. Đừng bỏ bản dịch thô, glossary hay file game vào repo.
 
 ## Phát hành một bản vá
@@ -72,6 +76,7 @@ Ví dụ phát hành LAD8 v0.9.1.
    Lệnh chọn file zip trong `release/` của dự án theo mã phiên bản: tên phải chứa `v0.9.1`, trước chữ `v` không được là chữ hay số, và sau số phiên bản không được còn chữ số hay `.<số>` (nên 0.9.1 không khớp v0.9.10). Phải có đúng một file khớp, không thì lệnh dừng. Sau đó lệnh chạy các quy tắc chặn, tính SHA-256, so với file `.zip.sha256` bên cạnh (nếu có), rồi in tên file, dung lượng, mã băm, số file và 20 file lớn nhất. Nếu file `.zip.sha256` ghi mã khác hoặc không đọc được thì lệnh dừng với mã 1, kể cả khi chỉ xem trước.
 
    Cờ tùy chọn:
+   - `--changes <file>`: danh sách thay đổi so với bản trước, mỗi dòng một mục. Bắt buộc khi game đã có bản cũ hơn. Trang hiện danh sách này trước, ghi chú đầy đủ thu gọn bên dưới.
    - `--notes <file>`: file ghi chú. Nếu không có thì lấy `PHAT-HANH.txt` trong gói; không có cả hai thì lệnh dừng.
    - `--game-build <chuỗi>`: bản game được hỗ trợ. Bắt buộc nếu gói không có `manifest.json`. Ngày và bản game lấy từ `manifest.json` khi có.
 3. Đọc kỹ bản xem trước. Nếu đúng, chạy lại đúng lệnh đó kèm `--confirm`:
@@ -105,7 +110,7 @@ Không có cờ nào vượt qua được các quy tắc này. Bản bị chặn
 1. `internal-name`: tên file zip chứa `internal` (không phân biệt hoa thường).
 2. `original-file`: một file bất kỳ trong zip, ở thư mục nào cũng được, có SHA-256 trùng với một mục trong `inputs` của `project.json`, tức là file game gốc.
 3. `container-file`: một mục trong zip có tên file kết thúc bằng `.pak`, `.ucas` hoặc `.utoc` (không phân biệt hoa thường) bị chặn, trừ khi được `manifest.json` ở gốc gói xác nhận. Đây là các container của Unreal có thể chứa file game gốc mà quy tắc băm không nhìn thấy. Một file `.pak` chỉ được qua khi đủ cả bốn điều kiện: (a) `manifest.json` có đối tượng `pak` với `name` (chuỗi), `sha256` (64 ký tự hex) và `members` (mảng không rỗng, mỗi phần tử có `path` và `sha256` 64 hex); (b) tên file `.pak` (phần cuối đường dẫn) bằng `pak.name`; (c) SHA-256 thật của file `.pak` trong zip, do công cụ tự tính, bằng `pak.sha256`; (d) không có `sha256` nào trong `members` trùng một mục `inputs` của `project.json` (mỗi thành viên trùng báo một khối riêng). Chỉ hỗ trợ một đối tượng `pak`: gói có hai container thì cái không được nêu tên trong manifest bị chặn. `.ucas` và `.utoc` không bao giờ được manifest này mô tả nên luôn bị chặn. Chỉ xét phần đuôi: `pak.txt` hay `x.pakfile` không bị chặn. Danh sách `members` do công cụ đóng gói VH tự khai; kiểm tra thật sự là mã băm của container cộng với việc so mã băm các thành viên với `inputs`.
-4. `no-distribute-notice`: một file văn bản ở gốc gói (`.txt`, `.md`, `.json`) chứa "không phân phối" hoặc "nội bộ" (so sánh bỏ dấu, không phân biệt hoa thường). Ghi chú truyền qua `--notes` cũng được kiểm tra bằng đúng cách này, và nếu dính thì báo `[no-distribute-notice] --notes`.
+4. `no-distribute-notice`: một file văn bản ở gốc gói (`.txt`, `.md`, `.json`) chứa "không phân phối" hoặc "nội bộ" (so sánh bỏ dấu, không phân biệt hoa thường). Chữ truyền qua `--notes` và `--changes` cũng được kiểm tra bằng đúng cách này, và nếu dính thì báo `[no-distribute-notice]` kèm tên cờ.
 
 Lệnh cũng dừng (không phát hành) khi gói trông đáng ngờ: file văn bản không phải UTF-8 hay UTF-16 có BOM, văn bản chứa ký tự NUL, tên mục trong zip bị trùng (kể cả khác hoa thường), hoặc tên mục lạ (rỗng, bắt đầu bằng `/`, phần nào kết thúc bằng dấu chấm hoặc dấu cách). Lý do là nếu không đọc chắc chắn được thì không công khai.
 
@@ -138,6 +143,8 @@ Trang chạy trên một Cloudflare Worker chỉ phục vụ file tĩnh, cấu h
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy`
 - Node 24: đặt biến môi trường `NODE_VERSION=24`
+- `npm run build` chạy cả kiểm thử và kiểm tra kiểu, nên cần cài đủ `devDependencies` (mặc định của `npm ci`; đừng đặt `NODE_ENV=production`). Build hỏng thì bản đang chạy giữ nguyên.
+- Đổi tên miền thì sửa `site` trong `astro.config.mjs`, nếu không ảnh khi chia sẻ link trỏ sai chỗ.
 - Không đặt `VAULT_FIXTURES`. Nếu biến này bằng `1` trong lúc build trên Cloudflare (có `WORKERS_CI` hoặc `CF_PAGES`), build sẽ báo lỗi và dừng.
 - Máy dùng npm 11 còn Cloudflare dùng npm 10. Sau khi thêm hoặc đổi gói, chạy `npx -y npm@10.9.2 install --package-lock-only --ignore-scripts` trước khi push, nếu không `npm ci` trên Cloudflare sẽ báo lock lệch.
 

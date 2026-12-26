@@ -1,25 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getCollection, type CollectionEntry } from "astro:content";
+import { findLocalPath } from "../../scripts/lib/local-path";
 import { stripBom } from "../../scripts/lib/text";
 import type { Release } from "../../scripts/lib/types";
+import { compareVersionsDesc } from "../../scripts/lib/versions";
 
 export const STATUS_LABEL: Record<string, string> = {
+  "choi-thu": "Đã dịch xong, đang chơi thử",
   "dang-dich": "Đang dịch",
   "hoan-thanh": "Hoàn thành",
   "tam-dung": "Tạm dừng",
 };
-
-function compareVersionsDesc(a: string, b: string): number {
-  const pa = a.split(".").map((p) => parseInt(p, 10) || 0);
-  const pb = b.split(".").map((p) => parseInt(p, 10) || 0);
-  const len = Math.max(pa.length, pb.length);
-  for (let i = 0; i < len; i++) {
-    const diff = (pb[i] ?? 0) - (pa[i] ?? 0);
-    if (diff !== 0) return diff;
-  }
-  return 0;
-}
 
 function parseReleases(path: string): Release[] {
   const bad = (what: string): never => {
@@ -46,6 +38,11 @@ function parseReleases(path: string): Release[] {
     if (!str("url").startsWith("https://")) bad(`${at}: trường url phải bắt đầu bằng https://`);
     if (str("gameBuild").trim() === "") bad(`${at}: trường gameBuild trống`);
     if (typeof r.notes !== "string") bad(`${at}: trường notes phải là chuỗi`);
+    if (r.changes !== undefined) {
+      const c = r.changes;
+      const valid = Array.isArray(c) && c.length > 0 && c.every((x) => typeof x === "string" && x.trim() !== "");
+      if (!valid) bad(`${at}: trường changes nếu có phải là danh sách chữ không rỗng`);
+    }
   });
   return data as Release[];
 }
@@ -60,10 +57,51 @@ export function loadReleases(id: string, opts: { fixtures?: boolean; root?: stri
   return [...releases].sort((a, b) => compareVersionsDesc(a.version, b.version));
 }
 
-export function validateGame(g: { id: string; status: string }, releases: Release[]): void {
+export function validateGame(g: { id: string; status: string; progress?: number }, releases: Release[]): void {
   if (g.status === "hoan-thanh" && releases.length === 0) {
     throw new Error(`Game "${g.id}" ghi "hoan-thanh" nhưng chưa có bản phát hành nào.`);
   }
+  if (g.status === "dang-dich" && g.progress === 100) {
+    throw new Error(`Game "${g.id}" ghi "dang-dich" nhưng tiến độ 100: đổi status thành "choi-thu", hoặc "hoan-thanh" nếu đã có bản tải.`);
+  }
+}
+
+/** Repo và trang đều công khai: dừng build nếu một đoạn chữ lộ đường dẫn trên máy người viết. */
+export function assertNoLocalPath(id: string, texts: Record<string, string | undefined>): void {
+  for (const [where, text] of Object.entries(texts)) {
+    const hit = findLocalPath(text ?? "");
+    if (hit) throw new Error(`Game "${id}", phần ${where}: có đường dẫn trên máy "${hit}". Xóa đi trước khi đưa lên.`);
+  }
+}
+
+/** Phần trăm để hiện, hoặc null khi chưa đo được (trống, 0) hay đã dịch xong (nhãn trạng thái đã nói đủ). */
+export function visibleProgress(g: { status: string; progress?: number }): number | null {
+  if (g.status === "choi-thu" || g.status === "hoan-thanh") return null;
+  return g.progress || null;
+}
+
+const GROUPS = [
+  { key: "tai-duoc", title: "Tải được" },
+  { key: "choi-thu", title: STATUS_LABEL["choi-thu"] },
+  { key: "dang-dich", title: STATUS_LABEL["dang-dich"] },
+  { key: "tam-dung", title: STATUS_LABEL["tam-dung"] },
+] as const;
+
+interface Groupable {
+  entry: { data: { title: string; status: string; progress?: number } };
+  latest: Release | null;
+}
+
+/** Chia nhóm cho trang chủ. Có bản phát hành thì vào "Tải được", còn lại theo trạng thái; bỏ nhóm trống. */
+export function groupGames<T extends Groupable>(games: T[]) {
+  const sorted = [...games].sort((a, b) => {
+    const [x, y] = [a.entry.data, b.entry.data];
+    return (visibleProgress(y) ?? 0) - (visibleProgress(x) ?? 0) || x.title.localeCompare(y.title, "vi");
+  });
+  return GROUPS.map((group) => ({
+    ...group,
+    games: sorted.filter((g) => (g.latest ? "tai-duoc" : g.entry.data.status) === group.key),
+  })).filter((group) => group.games.length > 0);
 }
 
 export function useFixtures(env: Record<string, string | undefined>): boolean {
@@ -82,15 +120,19 @@ export async function getGames(): Promise<
 > {
   const fixtures = useFixtures(process.env);
   const entries = await getCollection("games");
-  const games = entries.map((entry) => {
+  return entries.map((entry) => {
     const releases = loadReleases(entry.data.id, { fixtures });
-    validateGame(entry.data, releases);
+    const g = entry.data;
+    validateGame(g, releases);
+    assertNoLocalPath(g.id, {
+      title: g.title,
+      platform: g.platform,
+      edition: g.edition,
+      tagline: g.tagline,
+      credits: g.credits.map((c) => `${c.name} ${c.role}`).join("\n"),
+      "bài viết": entry.body,
+      "bản phát hành": releases.map((r) => [r.gameBuild, r.notes, ...(r.changes ?? [])].join("\n")).join("\n"),
+    });
     return { entry, releases, latest: releases[0] ?? null };
-  });
-  return games.sort((a, b) => {
-    const hasA = a.latest ? 1 : 0;
-    const hasB = b.latest ? 1 : 0;
-    if (hasA !== hasB) return hasB - hasA;
-    return b.entry.data.progress - a.entry.data.progress;
   });
 }
