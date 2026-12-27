@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "version": "0.9.0",
+    "date": "2026-12-27",
+    "fileName": "ChronoCross-VietHoa-v0.9.0.zip",
+    "sizeBytes": 15351266,
+    "sha256": "7b6240752f8ec261c8dd3780ad110cffec2b42600a0bb2c74caa76ad54acab5f",
+    "url": "https://github.com/nlcuong1406/zaldors-vault/releases/download/chrono-cross-v0.9.0/ChronoCross-VietHoa-v0.9.0.zip",
+    "gameBuild": "USA, 2 đĩa",
+    "notes": "Chrono Cross tiếng Việt 0.9.0, bản thử đầu tiên.\n\n- Lời thoại, menu, vật phẩm, chiêu thức và quái vật đã có tiếng Việt.\n- Dùng với hai đĩa bản Mỹ của máy PlayStation 1, chơi bằng DuckStation.\n- Chưa ai chơi hết game bằng bản này, có thể còn lỗi chữ.\n- Vài chữ trong hình vẫn là tiếng Anh."
+  }
+]
